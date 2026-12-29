@@ -76,6 +76,13 @@ a.lnk{color:var(--ok);font-weight:600;text-decoration:none}
 .aic{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:10px;box-shadow:0 4px 14px rgba(60,45,20,.06)}.aic.p1{border-left:5px solid var(--hot)}.aic.p2{border-left:5px solid var(--warn)}.aic.p3{border-left:5px solid var(--ok)}.aic.doing{background:var(--warn2)}
 .aic h4{margin:0 0 4px;font-size:16px;font-family:Kanit,'Noto Sans Thai',sans-serif;font-weight:500;word-break:break-word}.aic .meta{color:var(--mut);font-size:12.5px;margin-bottom:6px}.aic .pre{font-size:13px;color:var(--mut);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;word-break:break-word;background:var(--bg);border-radius:10px;padding:8px 10px;margin:6px 0 10px}
 .aib{display:flex;gap:6px;flex-wrap:wrap}.aib button{flex:1;min-width:84px;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 8px;font-size:13.5px}.aib button.go{background:var(--ok);color:#fff;border-color:var(--ok);font-weight:600}
+.modebar{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--bg);border:1px dashed var(--line);border-radius:12px;padding:8px 10px;margin:0 0 10px;font-size:12.5px;color:var(--mut)}
+.tabs3{display:flex;gap:4px;background:var(--line);border-radius:14px;padding:4px;margin:0 0 12px}.tabs3 button{flex:1;border:0;background:transparent;border-radius:11px;padding:10px 4px;font-size:14px;color:var(--mut)}.tabs3 button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.skel{height:84px;border-radius:18px;margin:0 0 12px;background:linear-gradient(90deg,var(--line) 25%,var(--card) 50%,var(--line) 75%);background-size:200% 100%;animation:sk 1.2s infinite}@keyframes sk{to{background-position:-200% 0}}
+.drow{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14.5px}.drow span{color:var(--mut);flex:0 0 auto}.drow b{font-weight:500;text-align:right;word-break:break-word}
+.catrow{margin-bottom:12px}.catt{display:flex;justify-content:space-between;font-size:14.5px}
+#app>*{animation:fadein .22s ease}@keyframes fadein{from{opacity:.0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.search{position:relative;margin:0 0 12px}.search input{padding-left:38px}.search i{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-style:normal;opacity:.6}
 .grp{margin:12px 0 4px;font-size:12.5px;font-weight:600;color:var(--mut);letter-spacing:.02em}
 </style>
 </head>
@@ -206,10 +213,11 @@ function applyAi(D,op){var q=aiQ(D);
  fstamp(D,'aiq50');D._upd=Date.now();return true}
 function applyTask(D,op){D.tasks=D.tasks||[];
  if(op.t==='taskAdd'){var ch=false;op.rows.slice().reverse().forEach(function(r){if(findT(D,r.id)||(D.tomb&&D.tomb[r.id]))return;D.tasks.unshift(stamp(JSON.parse(JSON.stringify(r))));ch=true});if(ch)D._upd=Date.now();return ch}
+ if(op.t==='taskEdit'){var t0=findT(D,op.id);if(!t0)return false;Object.keys(op.f).forEach(function(k){t0[k]=op.f[k]});stamp(t0);D._upd=Date.now();return true}
  if(op.t==='taskDel'){var ch2=false;op.ids.forEach(function(id){var t=findT(D,id);if(!t)return;tombAt(D,id,t._m);D.tasks=D.tasks.filter(function(x){return x.id!==id});ch2=true});if(ch2)D._upd=Date.now();return ch2}
  return false}
 function applyOp(D,op){
- if(op.t==='taskAdd'||op.t==='taskDel')return applyTask(D,op);
+ if(op.t==='taskAdd'||op.t==='taskDel'||op.t==='taskEdit')return applyTask(D,op);
  if(op.t==='sunSet')return applySun(D,op);if(op.t==='actSet')return applyAct(D,op);if(op.t&&op.t.indexOf('ai')===0)return applyAi(D,op);
  if(op.t&&op.t.indexOf('ma')===0)return applyMa(D,op);
  if(op.t==='planDone')return applyPlanDone(D,op);
@@ -306,9 +314,20 @@ function fcode(x){return Array.from(x.normalize('NFC')).map(function(c){return c
 function mny(n){return (n/100).toLocaleString('th-TH',{minimumFractionDigits:n%100?2:0,maximumFractionDigits:2})}
 function finCfg(){var c=null;try{c=JSON.parse(lsGet('cc:finance:config')||'null')}catch(e){}
  if(!(c&&c.projectId&&c.apiKey))c=S.conn&&S.conn.cfg?Object.assign({},S.conn.cfg):null;if(!c)throw Error('ยังไม่มีค่า Firebase');if(!c.authDomain)c.authDomain=c.projectId+'.firebaseapp.com';return c}
+var FIN_DB='cc-finance-v1';
+function ldb(){return new Promise(function(res,rej){var r=indexedDB.open(FIN_DB,1);r.onupgradeneeded=function(){var d=r.result,st=d.createObjectStore('rows',{keyPath:'key'});st.createIndex('scope','scope');d.createObjectStore('meta',{keyPath:'id'})};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(Error('เปิดพื้นที่การเงินในเครื่องไม่ได้'))};r.onblocked=function(){rej(Error('ปิดแท็บเว็บรุ่นเก่าก่อน'))}})}
+async function lread(scope){var d=await ldb();return new Promise(function(res,rej){var r=d.transaction('rows').objectStore('rows').index('scope').getAll(scope);r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
+function luuid(){var a=new Uint8Array(16);(window.crypto||{getRandomValues:function(x){for(var i=0;i<x.length;i++)x[i]=Math.floor(Math.random()*256)}}).getRandomValues(a);return Array.from(a).map(function(n){return n.toString(16).padStart(2,'0')}).join('')}
+function lhist(r){return((r&&r.history)||[]).concat(r&&r.value?[{at:Date.now(),value:JSON.parse(JSON.stringify(r.value))}]:[]).slice(-20)}
+async function lput(id,fn){var d=await ldb();return new Promise(function(res,rej){var tx=d.transaction('rows','readwrite'),st=tx.objectStore('rows'),r=st.get('local/'+id),out,err;
+ r.onsuccess=function(){try{out=fn(r.result);if(out)st.put(Object.assign({},out,{key:'local/'+id,scope:'local'}))}catch(e){err=e;tx.abort()}};
+ tx.oncomplete=function(){try{var ch=new BroadcastChannel('cc-finance-v1');ch.postMessage('local');ch.close()}catch(e){}res(out)};tx.onabort=function(){rej(err||tx.error||Error('บันทึกไม่ได้'))}})}
+async function finRefreshLocal(){var F=S.fin,rs=await lread('local');F.rowsMap={};rs.forEach(function(r){if(r&&r.value&&r.value.id)F.rowsMap[r.value.id]={kind:r.value.kind,data:r.value}});F.loaded=true;F.err='';F.cached=false;finSyncDerived()}
 async function finInit(){
  var F=S.fin;if(F.state==='ready'||F.state==='loading')return;F.state='loading';F.err='';render();
- try{var cfg=finCfg();var m=window.__ccmFinMods||await Promise.all([import('https://www.gstatic.com/firebasejs/'+FS_VER+'/firebase-app.js'),import('https://www.gstatic.com/firebasejs/'+FS_VER+'/firebase-firestore.js'),import('https://www.gstatic.com/firebasejs/'+FS_VER+'/firebase-auth.js')]);
+ try{var mode=lsGet('ccm:finmode');if(!mode){var rs0=null;try{rs0=await lread('local')}catch(e){}mode=(rs0&&rs0.some(function(r){return r.value&&r.value.kind==='account'&&!r.value.deleted}))?'local':'cloud'}F.mode=mode;
+  if(mode==='local'){F.user=null;await finRefreshLocal();F.state='ready';render();return}
+  var cfg=finCfg();var m=window.__ccmFinMods||await Promise.all([import('https://www.gstatic.com/firebasejs/'+FS_VER+'/firebase-app.js'),import('https://www.gstatic.com/firebasejs/'+FS_VER+'/firebase-firestore.js'),import('https://www.gstatic.com/firebasejs/'+FS_VER+'/firebase-auth.js')]);
   FIN.fs=m[1];FIN.auth=m[2];var app=m[0].initializeApp(cfg,'finance48_'+cfg.projectId);FIN.db=FIN.fs.getFirestore(app);FIN.a=FIN.auth.getAuth(app);
   await FIN.auth.setPersistence(FIN.a,FIN.auth.browserLocalPersistence);try{await FIN.auth.getRedirectResult(FIN.a)}catch(e){}
   FIN.auth.onAuthStateChanged(FIN.a,function(u){F.user=u||null;F.state=u?'ready':'signin';render();if(u)finRefresh()});
@@ -317,14 +336,26 @@ async function finSignIn(){try{await FIN.auth.signInWithPopup(FIN.a,new FIN.auth
   if(e&&(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment')){try{await FIN.auth.signInWithRedirect(FIN.a,new FIN.auth.GoogleAuthProvider());return}catch(x){}}
   if(e&&e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request'){S.fin.err='ลงชื่อเข้าใช้ไม่สำเร็จ: '+(e.code||e.message);render()}}}
 function finCol(){return FIN.fs.collection(FIN.db,'financeUsers',S.fin.user.uid,'records')}
-async function finRefresh(){var F=S.fin;if(!F.user||F.refreshing)return;F.refreshing=true;
- try{var ac=await FIN.fs.getDocs(FIN.fs.query(finCol(),FIN.fs.where('kind','==','account')));F.accounts=ac.docs.map(function(d){return d.data().data}).filter(function(a){return a&&!a.deleted});
-  var rc=await FIN.fs.getDocs(FIN.fs.query(finCol(),FIN.fs.orderBy('updatedAt','desc'),FIN.fs.limit(200)));
-  F.recent=rc.docs.map(function(d){return d.data()}).filter(function(x){return x&&x.kind==='transaction'&&x.data&&!x.data.deleted}).map(function(x){return x.data});
-  F.loaded=true;F.err='';lsSet('ccm:fincache:v1',JSON.stringify({accounts:F.accounts,recent:F.recent.slice(0,80),at:Date.now()}))}
+async function finRefresh(full){var F=S.fin;if((F.mode!=='local'&&!F.user)||F.refreshing)return;F.refreshing=true;
+ try{if(F.mode==='local'){await finRefreshLocal();return}var fs=FIN.fs,col=finCol();if(!F.rowsMap||full){F.rowsMap={};F.cursor=null}
+  var qy=F.cursor?fs.query(col,fs.where('updatedAt','>=',F.cursor),fs.orderBy('updatedAt','asc')):fs.query(col,fs.orderBy('updatedAt','asc'));
+  var snap=await fs.getDocs(qy);snap.docs.forEach(function(d){var x=d.data();if(x&&x.data&&x.kind&&/^[A-Za-z0-9_-]+$/.test(d.id))F.rowsMap[d.id]={kind:x.kind,data:x.data};if(x&&x.updatedAt)F.cursor=x.updatedAt});
+  F.loaded=true;F.err='';finSyncDerived();finCacheSave()}
  catch(e){F.err='โหลดรายการการเงินไม่สำเร็จ: '+(e.code||e.message)}
  finally{F.refreshing=false;render();finFlush()}}
-function finLoadCache(){try{var c=JSON.parse(lsGet('ccm:fincache:v1')||'null');if(c){S.fin.accounts=c.accounts||[];S.fin.recent=c.recent||[];S.fin.cached=true}}catch(e){}}
+function finSyncDerived(){var F=S.fin,rows=Object.keys(F.rowsMap||{}).map(function(k){return F.rowsMap[k].data});F.accounts=rows.filter(function(x){return x.kind==='account'&&!x.deleted})}
+function finCacheSave(){try{var F=S.fin,arr=Object.keys(F.rowsMap||{}).map(function(k){return F.rowsMap[k].data});lsSet('ccm:fincache:v2',JSON.stringify({rows:arr,at:Date.now()}))}catch(e){}}
+function finLoadCache(){try{if(S.fin.rowsMap)return;var c=JSON.parse(lsGet('ccm:fincache:v2')||'null');if(c&&c.rows){S.fin.rowsMap={};c.rows.forEach(function(d){if(d&&d.id)S.fin.rowsMap[d.id]={kind:d.kind,data:d}});S.fin.cached=true;finSyncDerived()}}catch(e){}}
+function finRows(){return Object.keys(S.fin.rowsMap||{}).map(function(k){return S.fin.rowsMap[k].data})}
+function finRecent(){var map=S.fin.rowsMap||{},ids=Object.keys(map),out=[];for(var i=ids.length-1;i>=0;i--){var d=map[ids[i]].data;if(d.kind==='transaction'&&!d.deleted)out.push(d)}
+ var seen={};out.forEach(function(d){seen[d.id]=1});finQ().forEach(function(j){if(j.op==='add'&&!seen[j.v.id])out.unshift(Object.assign({_pending:1},j.v))});return out}
+var RPFX='ลูกหนี้: ';function isRecv(a){return a&&a.kind==='account'&&typeof a.name==='string'&&a.name.indexOf(RPFX)===0}
+function ftot(rows,month,today){var bal={},cat={},income=0,expense=0,planned=0;rows.filter(function(x){return x.kind==='account'&&!x.deleted}).forEach(function(a){bal[a.id]=a.openingDate<=today?a.openingMinor:0});
+ rows.filter(function(x){return x.kind==='transaction'&&!x.deleted}).forEach(function(t){if(t.status==='planned'){if(t.date.indexOf(month)===0&&t.type==='expense')planned+=t.amountMinor;return}if(t.date>today)return;
+  bal[t.accountId]=(bal[t.accountId]||0)+(t.type==='income'?t.amountMinor:-t.amountMinor);if(t.type==='transfer')bal[t.toAccountId]=(bal[t.toAccountId]||0)+t.amountMinor;
+  if(t.date.indexOf(month)===0){if(t.type==='income')income+=t.amountMinor;if(t.type==='expense'){expense+=t.amountMinor;cat[t.category]=(cat[t.category]||0)+t.amountMinor}}});
+ var total=0;Object.keys(bal).forEach(function(k){total+=bal[k]});return{balances:bal,categories:cat,income:income,expense:expense,planned:planned,total:total}}
+function accById(id){var r=null;S.fin.accounts.forEach(function(a){if(a.id===id)r=a});if(!r){var x=S.fin.rowsMap&&S.fin.rowsMap[id];if(x)r=x.data}return r}
 function finQ(){try{return JSON.parse(lsGet(FINQ_KEY)||'[]')}catch(e){return[]}}
 function finQSet(q){lsSet(FINQ_KEY,JSON.stringify(q))}
 function fvalidTx(v){var keys=['id','kind','deleted','type','amountMinor','date','accountId','toAccountId','category','note','status','sourceKey'];
@@ -333,33 +364,81 @@ function fvalidTx(v){var keys=['id','kind','deleted','type','amountMinor','date'
  if(['expense','income'].indexOf(v.type)<0||['posted','planned'].indexOf(v.status)<0||!fdate(v.date))throw Error('ประเภท/สถานะ/วันที่ไม่ถูกต้อง');
  if(!Number.isSafeInteger(v.amountMinor)||v.amountMinor<1)throw Error('จำนวนเงินไม่ถูกต้อง');
  if(typeof v.accountId!=='string'||!v.accountId||v.accountId.length>180||v.toAccountId!==''||typeof v.category!=='string'||!v.category.trim()||v.category.length>80||typeof v.note!=='string'||v.note.length>1500||v.sourceKey!=='')throw Error('ข้อมูลรายการไม่ถูกต้อง');return v}
-async function finPush(job){var F=S.fin,uid=F.user.uid,v=fvalidTx(job.v),fs=FIN.fs,db=FIN.db,ref=fs.doc(db,'financeUsers',uid,'records',v.id),aref=fs.doc(db,'financeUsers',uid,'records',v.accountId);
+async function finPush(job){var F=S.fin;if(F.mode==='local'){var lv=fvalidTx(job.v);await lput(lv.id,function(old){if(old)throw Error('รหัสรายการซ้ำ');return{value:JSON.parse(JSON.stringify(lv)),remote:null,rev:0,history:[],conflict:null,pending:{id:luuid(),base:null}}});return}
+ var uid=F.user.uid,v=fvalidTx(job.v),fs=FIN.fs,db=FIN.db,ref=fs.doc(db,'financeUsers',uid,'records',v.id),aref=fs.doc(db,'financeUsers',uid,'records',v.accountId);
  await fs.runTransaction(db,async function(tx){var sn=await tx.get(ref);if(sn.exists()){if(sn.data().lastOp===job.opId)return;throw Error('รหัสรายการซ้ำ')}
   var a=await tx.get(aref);if(!a.exists()||!a.data().data||a.data().data.kind!=='account')throw Error('ไม่พบบัญชีอ้างอิง');if(v.date<a.data().data.openingDate)throw Error('วันที่ก่อนวันเริ่มบัญชี '+a.data().data.name);
   tx.set(ref,{schemaVersion:1,kind:'transaction',data:v,rev:1,lastOp:job.opId,source:'web',updatedAt:fs.serverTimestamp()});
   tx.set(fs.doc(db,'financeUsers',uid,'history',job.opId),{recordId:v.id,data:v,rev:1,at:fs.serverTimestamp(),source:'web'})},{maxAttempts:3})}
-async function finDelRemote(id){var F=S.fin,uid=F.user.uid,fs=FIN.fs,db=FIN.db,ref=fs.doc(db,'financeUsers',uid,'records',id),op='m'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+async function finDelRemote(id){var F=S.fin;if(F.mode==='local'){await lput(id,function(old){if(!old||old.value.deleted)return null;if(old.conflict)throw Error('ตรวจข้อมูลขัดแย้งในเว็บหลักก่อน');return{value:Object.assign({},old.value,{deleted:true}),remote:old.remote||null,rev:old.rev||0,history:lhist(old),conflict:null,pending:{id:luuid(),base:old.remote||null}}});return}
+ var uid=F.user.uid,fs=FIN.fs,db=FIN.db,ref=fs.doc(db,'financeUsers',uid,'records',id),op='m'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
  await fs.runTransaction(db,async function(tx){var sn=await tx.get(ref);if(!sn.exists())return;var r=sn.data();if(r.data.deleted)return;var d=Object.assign({},r.data,{deleted:true});
   tx.set(ref,{schemaVersion:1,kind:r.kind,data:d,rev:r.rev+1,lastOp:op,source:'web',updatedAt:fs.serverTimestamp()});tx.set(fs.doc(db,'financeUsers',uid,'history',op),{recordId:id,data:d,rev:r.rev+1,at:fs.serverTimestamp(),source:'web'})},{maxAttempts:3})}
-async function finFlush(){var F=S.fin;if(F.state!=='ready'||F.flushing)return;var q=finQ();if(!q.length||navigator.onLine===false)return;F.flushing=true;
+async function finFlush(){var F=S.fin;if(F.state!=='ready'||F.flushing)return;var q=finQ();if(!q.length||(F.mode!=='local'&&navigator.onLine===false))return;F.flushing=true;
  try{var rest=[];for(var i=0;i<q.length;i++){var j=q[i];try{if(j.op==='del')await finDelRemote(j.id);else await finPush(j)}catch(e){if(/duplicate|ซ้ำ/.test(String(e.message)))continue;if(e&&(e.code==='unavailable'||e.code==='deadline-exceeded'||!navigator.onLine)){rest=q.slice(i);break}F.err='ส่งรายการค้างไม่สำเร็จ: '+(e.message||e.code);rest=q.slice(i+1);}}
   finQSet(rest)}finally{F.flushing=false}
  await finRefresh()}
-function finTodaySum(){var td=TD(),n=0;S.fin.recent.forEach(function(v){if(v.type==='expense'&&v.date===td)n+=v.amountMinor});finQ().forEach(function(j){if(j.op!=='del'&&j.v.type==='expense'&&j.v.date===td)n+=j.v.amountMinor});return n}
+function monthLabel(m){var p=m.split('-');return TM[Number(p[1])-1]+' '+(Number(p[0])+543)}
+function addM(m,n){var d=new Date(m+'-01T00:00:00');d.setMonth(d.getMonth()+n);return d.getFullYear()+'-'+pad(d.getMonth()+1)}
+var ACCI={cash:'💵',bank:'🏦',wallet:'👛',saving:'🐷'},TYPEL={expense:'รายจ่าย',income:'รายรับ',transfer:'โอน'};
+function finTodaySum(){var td=TD(),n=0;finRecent().forEach(function(v){if(v.type==='expense'&&v.date===td)n+=v.amountMinor});return n}
+function modeBar(){var F=S.fin;return '<div class="modebar"><span>'+(F.mode==='local'?'📱 ข้อมูลในเครื่องนี้ (ไม่ใช้ Google)':'☁️ ซิงก์ผ่าน Google')+'</span><button class="mini" data-a="finmode" data-id="'+(F.mode==='local'?'cloud':'local')+'">'+(F.mode==='local'?'ใช้ Google แทน':'ใช้ข้อมูลในเครื่อง')+'</button></div>'}
+function moneyHead(){var F=S.fin;return '<div class="ph"><div><h1>จดบันทึก</h1><small>'+dlong()+'</small></div>'+syncBadge()+'</div>'+seg()}
 function moneyHtml(){
- var F=S.fin,h='<div class="ph"><div><h1>จดบันทึก</h1><small>'+dlong()+'</small></div>'+syncBadge()+'</div>'+seg();
- if(F.state==='off'){setTimeout(function(){if(S.tab==='food'&&S.logMode==='money')finInit()},0);finLoadCache();return h+'<div class="panel"><h3>กำลังเชื่อมการเงิน…</h3></div>'}
- if(F.state==='loading')return h+'<div class="panel"><h3>กำลังเชื่อมการเงิน…</h3></div>';
+ var F=S.fin,h=moneyHead();
+ if(F.state==='off'){setTimeout(function(){if(S.tab==='food'&&S.logMode==='money')finInit()},0);finLoadCache();return h+'<div class="skel"></div><div class="skel"></div>'}
+ if(F.state==='loading')return h+'<div class="skel"></div><div class="skel"></div>';
  if(F.state==='error')return h+'<div class="panel"><h3>เชื่อมการเงินไม่สำเร็จ</h3><p class="err">'+E(F.err)+'</p><button class="btn soft" style="width:100%" data-a="fininit">ลองใหม่</button></div>';
- if(F.state==='signin')return h+'<div class="panel"><h3>ลงชื่อเข้าใช้การเงิน</h3><p>การเงินใช้ Google Sign-in แยกจากรหัสซิงก์หลัก (บัญชี Google เดียวกับที่ใช้ในเว็บเต็ม) ถ้าเปิดไฟล์นี้ในโดเมนเดียวกับเว็บเต็มและเคยลงชื่อไว้ในเบราว์เซอร์นี้ ระบบจะจำให้เอง</p><button class="btn go" style="width:100%" data-a="finsignin">ลงชื่อด้วย Google</button>'+(F.err?'<p class="err">'+E(F.err)+'</p>':'')+'</div>';
- var td=TD(),q=finQ(),list=F.recent.filter(function(v){return v.date>=addD(td,-14)}).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0}).slice(0,40);
- h+='<div class="panel"><div style="display:flex;justify-content:space-between;align-items:baseline"><div><span class="kcal">฿'+mny(finTodaySum())+'</span> <small style="color:var(--mut)">รายจ่ายวันนี้</small></div><small style="color:var(--mut)">'+(F.accounts.length?F.accounts.length+' บัญชี':'ยังไม่มีบัญชี')+'</small></div>'+(q.length?'<p style="color:var(--warn)">รอส่ง '+q.length+' รายการ (ส่งเมื่อออนไลน์)</p>':'')+(F.err?'<p class="err">'+E(F.err)+'</p>':'')+'</div>';
- if(!F.accounts.length)return h+'<div class="panel"><p>ยังไม่มีบัญชีการเงิน — สร้างบัญชีในหน้า “เงินวันนี้” ของเว็บเต็มก่อน แล้วกลับมาที่นี่</p></div>';
- h+='<button class="btn go" style="width:100%;margin-bottom:12px" data-a="expnew">＋ จดรายจ่าย</button>';
- var rep=[],seen={};F.recent.filter(function(v){return v.type==='expense'}).forEach(function(v){var k=(v.note||v.category)+'|'+v.amountMinor;if(seen[k]||rep.length>=8)return;seen[k]=1;rep.push(v)});S._rep=rep;
+ if(F.state==='signin')return h+'<div class="panel"><h3>ลงชื่อเข้าใช้การเงิน</h3><p>การเงินใช้ Google Sign-in แยกจากรหัสซิงก์หลัก (บัญชี Google เดียวกับที่ใช้ในเว็บเต็ม) ถ้าเปิดไฟล์นี้ในโดเมนเดียวกับเว็บเต็มและเคยลงชื่อไว้ในเบราว์เซอร์นี้ ระบบจะจำให้เอง</p><button class="btn go" style="width:100%" data-a="finsignin">ลงชื่อด้วย Google</button><div class="modebar" style="margin-top:12px"><span>ใช้การเงินแบบไม่ล็อกอิน (ในเครื่อง) อยู่ใช่ไหม?</span><button class="mini" data-a="finmode" data-id="local">ใช้ข้อมูลในเครื่อง</button></div>'+(F.err?'<p class="err">'+E(F.err)+'</p>':'')+'</div>';
+ var q=finQ();if(!F.month)F.month=TD().slice(0,7);if(!F.view)F.view='sum';
+ h+=modeBar();
+ if(!F.accounts.length)return h+modeBar()+'<div class="panel"><h3>ยังไม่พบบัญชีการเงิน</h3><p>'+(F.mode==='local'?'ในเบราว์เซอร์นี้ยังไม่มีบัญชีการเงินของเว็บหลัก — ถ้าคุณใช้การเงินในเว็บหลักบนอีกเครื่อง (เช่น คอม) ข้อมูลแบบ “ในเครื่อง” จะไม่ข้ามเครื่อง ต้องลงชื่อ Google และเปิดซิงก์ในเว็บหลักก่อน แล้วกด “ใช้ Google แทน”':'บัญชีนี้ยังไม่มีบัญชีการเงิน — ถ้าบัญชีของคุณอยู่แบบ “ในเครื่อง” (ไม่ได้ลงชื่อ Google) กด “ใช้ข้อมูลในเครื่อง” ด้านบน หรือสร้างบัญชีในหน้า “เงินวันนี้” ของเว็บหลัก')+'</p></div>';
+ h+='<div class="tabs3">'+[['sum','📊 สรุป'],['list','🧾 รายการ'],['debt','🤝 หนี้']].map(function(x){return '<button class="'+(F.view===x[0]?'on':'')+'" data-a="fview" data-id="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>';
+ if(q.length)h+='<p style="color:var(--warn);margin:0 0 8px">รอส่ง '+q.length+' รายการ (ส่งเมื่อออนไลน์)</p>';
+ if(F.err)h+='<p class="err">'+E(F.err)+'</p>';
+ if(F.cached&&!F.loaded)h+='<p class="sub" style="margin:0 0 8px">แสดงข้อมูลจากแคช กำลังอัปเดต…</p>';
+ h+=F.view==='list'?moneyList():F.view==='debt'?moneyDebt():moneySum();return h}
+function monthNav(){var F=S.fin;return '<div class="dnav"><button data-a="fmonth" data-id="-1">‹</button><div class="mid"><b>'+monthLabel(F.month)+'</b><small>'+(F.month===TD().slice(0,7)?'เดือนนี้':'')+'</small></div><button data-a="fmonth" data-id="1" '+(F.month>=TD().slice(0,7)?'disabled':'')+'>›</button></div>'}
+function moneySum(){
+ var F=S.fin,rows=finRows(),t=ftot(rows,F.month,TD()),h=monthNav(),recvTotal=0,own=[];
+ F.accounts.forEach(function(a){if(isRecv(a)){recvTotal+=Math.max(0,t.balances[a.id]||0)}else own.push(a)});
+ var cash=own.reduce(function(n,a){return n+(t.balances[a.id]||0)},0),net=t.income-t.expense;
+ h+='<div class="hero" style="margin-bottom:12px"><small style="opacity:.9">เงินที่มีวันนี้</small><div class="kcal" style="color:#fff;font-size:34px">฿'+mny(cash)+'</div><div class="stats"><div class="stat"><b>฿'+mny(t.income)+'</b>รายรับ</div><div class="stat"><b>฿'+mny(t.expense)+'</b>รายจ่าย</div><div class="stat"><b style="'+(net<0?'color:#ffd0c8':'')+'">'+(net<0?'−':'')+'฿'+mny(Math.abs(net))+'</b>สุทธิเดือนนี้</div></div></div>';
+ if(t.planned)h+='<p class="sub" style="margin:-4px 0 10px">มีรายจ่ายตามแผนอีก ฿'+mny(t.planned)+' ในเดือนนี้</p>';
+ if(recvTotal>0)h+='<button class="wide" style="margin:0 0 12px;color:var(--ink);border-style:solid" data-a="fview" data-id="debt">🤝 คนยืมไปอยู่ ฿'+mny(recvTotal)+' · ดูรายชื่อ ›</button>';
+ var bud={};rows.forEach(function(x){if(x.kind==='budget'&&!x.deleted&&x.month===F.month)bud[x.category]=x.limitMinor});
+ var cats=Object.keys(t.categories).sort(function(a,b){return t.categories[b]-t.categories[a]});
+ h+='<div class="sec"><h3>รายจ่ายตามหมวด<small>'+cats.length+' หมวด</small></h3>'+(cats.length?cats.map(function(c){var v=t.categories[c],pc=t.expense?Math.round(100*v/t.expense):0,lim=bud[c],over=lim&&v>lim;
+  return '<div class="catrow"><div class="catt"><span>'+(FCI[c]||'📦')+' '+E(c)+'</span><b>฿'+mny(v)+'</b></div><div class="bar" style="margin:4px 0"><i style="width:'+(lim?Math.min(100,Math.round(100*v/lim)):pc)+'%;'+(over?'background:var(--hot)':'')+'"></i></div><small style="color:var(--mut)">'+(lim?'งบ ฿'+mny(lim)+' · ใช้ '+Math.round(100*v/lim)+'%'+(over?' · เกินงบ':''):pc+'% ของรายจ่ายเดือนนี้')+'</small></div>'}).join(''):'<p class="empty">เดือนนี้ยังไม่มีรายจ่าย</p>')+'</div>';
+ h+='<div class="sec"><h3>บัญชี<small>'+own.length+' บัญชี</small></h3>'+own.map(function(a){var b=t.balances[a.id]||0;return '<div class="li"><span style="font-size:22px">'+(ACCI[a.accountType]||'💵')+'</span><div class="t">'+E(a.name)+'<small>'+({cash:'เงินสด',bank:'ธนาคาร',wallet:'กระเป๋าเงิน',saving:'เงินออม'}[a.accountType]||'')+'</small></div><b style="'+(b<0?'color:var(--hot)':'')+'">฿'+mny(b)+'</b></div>'}).join('')+'</div>';
+ h+='<button class="btn go" style="width:100%;margin:6px 0 12px" data-a="expnew">＋ จดรายจ่าย</button>';
+ var rep=[],seen={};finRecent().filter(function(v){return v.type==='expense'}).forEach(function(v){var k=(v.note||v.category)+'|'+v.amountMinor;if(seen[k]||rep.length>=8)return;seen[k]=1;rep.push(v)});S._rep=rep;
  if(rep.length)h+='<div class="panel"><h3>จดซ้ำจากที่เคยจด</h3><div class="chips">'+rep.map(function(v,i){return '<button class="pill" data-a="exprep" data-id="'+i+'">'+(FCI[v.category]||'📦')+' '+E(v.note||v.category)+' · ฿'+mny(v.amountMinor)+'</button>'}).join('')+'</div></div>';
- h+='<div class="grp">14 วันล่าสุด</div>'+(list.length?list.map(function(v){return '<div class="li"><span style="font-size:22px">'+(v.type==='income'?'💰':(FCI[v.category]||'📦'))+'</span><div class="t">'+E(v.note||v.category)+'<small>'+dshort(v.date)+' · '+E(v.category)+(v.status==='planned'?' · แผน':'')+'</small></div><b>'+(v.type==='income'?'+':'−')+'฿'+mny(v.amountMinor)+'</b>'+(v.type==='expense'?'<button class="mini" data-a="expdel" data-id="'+E(v.id)+'">ลบ</button>':'')+'</div>'}).join(''):'<p class="empty">14 วันนี้ยังไม่มีรายการ</p>');
  return h}
+function txRow(v){var tr=v.type==='transfer',sign=v.type==='income'?'+':tr?'⇄ ':'−',acc=accById(v.accountId),to=tr?accById(v.toAccountId):null,ic=v.type==='income'?'💰':tr?'🔁':(FCI[v.category]||'📦'),cap=tr?(to&&isRecv(to)?'ให้ยืม '+E(to.name.slice(RPFX.length)):acc&&isRecv(acc)?'รับคืนจาก '+E(acc.name.slice(RPFX.length)):'โอน'):E(v.category);
+ return '<div class="li" data-a="txinfo" data-id="'+E(v.id)+'" style="cursor:pointer"><span style="font-size:22px">'+ic+'</span><div class="t">'+E(v.note||cap)+'<small>'+dshort(v.date)+' · '+cap+(v.status==='planned'?' · แผน':'')+(v._pending?' · ⏳ รอส่ง':'')+'</small></div><b style="'+(v.type==='income'?'color:var(--ok)':'')+'">'+sign+'฿'+mny(v.amountMinor)+'</b></div>'}
+function moneyList(){
+ var F=S.fin,h=monthNav();if(!F.ftype)F.ftype='all';
+ h+='<div class="pills">'+[['all','ทั้งหมด'],['expense','รายจ่าย'],['income','รายรับ'],['transfer','โอน/ยืม']].map(function(x){return '<button class="pill'+(F.ftype===x[0]?' on':'')+'" data-a="ftype" data-id="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>';
+ var list=finRecent().filter(function(v){return v.date.indexOf(F.month)===0&&(F.ftype==='all'||v.type===F.ftype)}).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0}),sum=0;
+ list.forEach(function(v){if(v.type==='expense')sum-=v.amountMinor;else if(v.type==='income')sum+=v.amountMinor});
+ h+='<p class="sub" style="margin:2px 0 8px">'+list.length+' รายการ · สุทธิ '+(sum<0?'−':'')+'฿'+mny(Math.abs(sum))+'</p>';
+ var last='';list.slice(0,150).forEach(function(v){if(v.date!==last){last=v.date;var dayT=0;list.forEach(function(x){if(x.date===v.date&&x.type==='expense')dayT+=x.amountMinor});h+='<div class="grp">'+dlong(v.date)+(dayT?' · จ่าย ฿'+mny(dayT):'')+'</div>'}h+=txRow(v)});
+ if(!list.length)h+='<p class="empty">ไม่มีรายการในเดือนนี้</p>';if(list.length>150)h+='<p class="empty">แสดง 150 รายการล่าสุดของเดือน</p>';
+ return h}
+function moneyDebt(){
+ var rows=finRows(),t=ftot(rows,TD().slice(0,7),TD()),ds=S.fin.accounts.filter(isRecv).map(function(a){return{a:a,name:a.name.slice(RPFX.length),bal:t.balances[a.id]||0}}).sort(function(x,y){return y.bal-x.bal}),owed=ds.filter(function(x){return x.bal>0}),done=ds.filter(function(x){return x.bal<=0}),total=owed.reduce(function(n,x){return n+x.bal},0);
+ var h='<div class="hero" style="margin-bottom:12px"><small style="opacity:.9">🤝 คนยืมเงินไปทั้งหมด</small><div class="kcal" style="color:#fff;font-size:34px">฿'+mny(total)+'</div><small style="opacity:.9">'+owed.length+' คนที่ยังไม่คืน · ไม่นับรวมใน “เงินที่มีวันนี้”</small></div>';
+ h+=owed.length?owed.map(function(x){return '<div class="li" data-a="loaninfo" data-id="'+E(x.a.id)+'" style="cursor:pointer"><span style="font-size:22px">🤝</span><div class="t">'+E(x.name)+'<small>แตะดูประวัติยืม-คืน</small></div><b style="color:var(--hot)">฿'+mny(x.bal)+'</b></div>'}).join(''):'<p class="empty">ไม่มีใครค้างคืน 🎉</p>';
+ if(done.length)h+='<div class="grp">คืนครบแล้ว</div>'+done.map(function(x){return '<div class="li dim" data-a="loaninfo" data-id="'+E(x.a.id)+'" style="cursor:pointer"><span style="font-size:20px">✓</span><div class="t">'+E(x.name)+'</div><b>฿'+mny(Math.max(0,x.bal))+'</b></div>'}).join('');
+ h+='<p class="sub" style="margin-top:12px">ให้ยืมใหม่/รับคืน ทำในเว็บเต็ม (หน้า “เงินวันนี้” → 🤝) มือถือดูยอดและประวัติได้</p>';return h}
+function txInfo(id){var v=null;finRecent().forEach(function(x){if(x.id===id)v=x});if(!v)return;var acc=accById(v.accountId),to=v.type==='transfer'?accById(v.toAccountId):null;
+ modal('<div style="text-align:center;margin-bottom:6px"><div style="font-size:34px">'+(v.type==='income'?'💰':v.type==='transfer'?'🔁':(FCI[v.category]||'📦'))+'</div><div class="kcal">'+(v.type==='income'?'+':v.type==='expense'?'−':'')+'฿'+mny(v.amountMinor)+'</div><span class="chip'+(v.type==='expense'?' hot':'')+'">'+TYPEL[v.type]+(v.status==='planned'?' · ตามแผน':'')+'</span></div>'+
+  [['วันที่',dlong(v.date)],['หมวด',v.type==='transfer'?'—':v.category],['บัญชี',acc?acc.name:'—'],v.type==='transfer'?['ไปที่',to?(isRecv(to)?'ลูกหนี้ '+to.name.slice(RPFX.length):to.name):'—']:null,['โน้ต',v.note||'—']].filter(Boolean).map(function(r){return '<div class="drow"><span>'+r[0]+'</span><b>'+E(r[1])+'</b></div>'}).join('')+
+  '<div class="row2" style="margin-top:14px">'+(v.type==='expense'||v.type==='income'?'<button class="btn soft" style="color:var(--hot)" data-a="expdel" data-id="'+E(v.id)+'">ลบรายการ</button>':'<span></span>')+'<button class="btn soft" data-a="mclose">ปิด</button></div>')}
+function loanInfo(id){var a=accById(id);if(!a)return;var nm=a.name.slice(RPFX.length),t=ftot(finRows(),TD().slice(0,7),TD()),bal=t.balances[id]||0;
+ var hist=finRecent().filter(function(v){return v.type==='transfer'&&(v.accountId===id||v.toAccountId===id)}).sort(function(x,y){return x.date<y.date?1:x.date>y.date?-1:0});
+ modal('<h3 style="margin-bottom:2px">🤝 '+E(nm)+'</h3><div class="kcal" style="color:'+(bal>0?'var(--hot)':'var(--ok)')+'">'+(bal>0?'ค้าง ฿'+mny(bal):'คืนครบแล้ว')+'</div><div class="grp">ประวัติยืม-คืน ('+hist.length+')</div>'+(hist.length?hist.map(function(v){var lend=v.toAccountId===id;return '<div class="li"><span style="font-size:20px">'+(lend?'📤':'📥')+'</span><div class="t">'+(lend?'ให้ยืม':'รับคืน')+'<small>'+dshort(v.date)+(v.note?' · '+E(v.note):'')+'</small></div><b style="color:'+(lend?'var(--hot)':'var(--ok)')+'">'+(lend?'+':'−')+'฿'+mny(v.amountMinor)+'</b></div>'}).join(''):'<p class="empty">ยังไม่มีประวัติ</p>')+'<button class="btn soft" style="width:100%;margin-top:10px" data-a="mclose">ปิด</button>')}
 function expForm(pre){pre=pre||{};var F=S.fin,td=TD(),acc=lsGet('ccm:finacc')||'',dt=pre.date||td;
  modal('<h3 style="margin-bottom:6px">💰 จดรายจ่าย</h3><label>จำนวนเงิน (บาท)</label><input id="ea" type="text" inputmode="decimal" placeholder="0" value="'+E(pre.amount||'')+'" style="font-size:26px;font-family:Kanit,sans-serif">'+
   '<label>หมวด</label><div class="chips" id="ecs">'+FC.map(function(c){return '<button class="pill'+(c===(pre.category||'อาหาร')?' on':'')+'" data-a="expcat" data-id="'+E(c)+'">'+FCI[c]+' '+c+'</button>'}).join('')+'</div>'+
@@ -423,15 +502,16 @@ function chipOf(x){
  if(x.k==='habit')return '<span class="chip">🔁 นิสัยวันนี้</span>';
  return '<span class="chip'+(x.t.date<TD()?' hot':'')+'">'+(x.t.date<TD()?'ค้าง '+daysAgo(x.t.date)+' วัน':'วันนี้')+'</span>'}
 function fullLink(){return '<a class="lnk" href="'+E(S.fullUrl)+'">เปิดเว็บเต็มเพื่อทำข้อนี้ ↗</a>'}
+function greet(){var h=new Date().getHours();return h<5?'🌙':h<11?'☀️':h<17?'🌤':h<21?'🌆':'🌙'}
 function heroHtml(left,total){
  var pm=planMap(),dm=doneMap(),pc=planCount(TD(),pm,dm),al=openAlerts().filter(function(a){return dl(a.end)<=7}).length,fm=mealsOf(TD()).length;
- return '<div class="hero"><div class="row">'+ringHtml(left,total)+'<div><h1>'+(!S.D?'กำลังโหลดข้อมูล…':left?'เคลียร์ทีละอย่าง':'เคลียร์ครบแล้ว 🎉')+'</h1><small>'+dlong()+(S.fromCache?' · ข้อมูลจากแคช':'')+'</small></div>'+syncBadge()+'</div><div class="stats"><div class="stat"><b>'+pc.done+'/'+pc.total+'</b>แผนวันนี้</div><div class="stat"><b>'+al+'</b>เตือนใกล้ถึง</div><div class="stat"><b>'+fm+'</b>มื้อ/รายการอาหาร</div></div></div>'}
+ return '<div class="hero"><div class="row">'+ringHtml(left,total)+'<div><h1>'+(!S.D?'กำลังโหลดข้อมูล…':left?greet()+' เคลียร์ทีละอย่าง':'เคลียร์ครบแล้ว 🎉')+'</h1><small>'+dlong()+(S.fromCache?' · ข้อมูลจากแคช':'')+'</small></div>'+syncBadge()+'</div><div class="stats"><div class="stat"><b>'+pc.done+'/'+pc.total+'</b>แผนวันนี้</div><div class="stat"><b>'+al+'</b>เตือนใกล้ถึง</div><div class="stat"><b>'+fm+'</b>มื้อ/รายการอาหาร</div></div></div>'}
 function focusHtml(){
  var list=items(),total=S.total||list.length;if(list.length>total)S.total=total=list.length;
  var left=list.length,x=list[0],head=heroHtml(left,total);
  if(!S.D)return head+'<div class="stage"><div class="card"><p class="sub">กำลังโหลดข้อมูล…</p>'+(S.err?'<p class="err">'+E(S.err)+'</p>':'')+'</div></div>';
  if(!x)return head+'<div class="stage"><div class="done"><div class="bot">'+robot(true)+'</div><h2>วันนี้เรียบร้อย</h2><p class="sub">ไม่มีอะไรค้างแล้ว ดูแผนหรือจดอาหารต่อได้ที่แถบล่าง</p></div></div>';
- var h=head+'<div class="stage"><div class="card" id="card">'+chipOf(x);
+ var h=head+'<div class="stage"><div class="card" id="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px">'+chipOf(x)+((x.k==='task'||x.k==='habit')?'<button class="mini" data-a="taskinfo" data-id="'+E(x.t.id)+'">ℹ️ รายละเอียด</button>':'')+'</div>';
  if(x.k==='q'){
   var qid=x.q.id,qb={sun:'<button class="btn go" data-a="sunopen">☀️ ตอบเลย</button>',act:'<button class="btn go" data-a="actopen">🚶 ตอบเลย</button>',food:'<button class="btn go" data-a="gofood">🍽 จดอาหารเลย</button>',fin:'<button class="btn go" data-a="finopen">💰 จดรายจ่าย</button>'}[qid]||'<a class="btn go" style="text-align:center;text-decoration:none" href="'+E(S.fullUrl)+'">ตอบในเว็บเต็ม ↗</a>';
   h+='<div class="big">'+x.q.ic+' '+E(x.q.t)+'</div><p class="sub">'+'ตอบได้ในหน้านี้เลย'+'</p><div class="acts">'+qb+'<div class="row2"><button class="btn soft" data-a="qskip" data-k="'+x.q.id+'">'+(x.q.id==='fin'?'ไม่ได้ใช้เงิน':'ข้ามวันนี้')+'</button><button class="btn soft" data-a="later">ไว้ทีหลัง</button></div></div>'}
@@ -447,9 +527,11 @@ function alertLi(a){var n=a.end?dl(a.end):99,cls=a.done?'':n<=3?' hot':'';
  return '<div class="li'+cls+'"><button class="tick" data-a="maDone" data-id="'+E(a.id)+'" aria-label="'+(a.done?'เปิดอีกครั้ง':'จัดการแล้ว')+'">'+(a.done?'↩':'✓')+'</button><div class="t" data-a="maEdit" data-id="'+E(a.id)+'">'+E(a.name)+'<small>'+E(a.kind||'')+' · '+(a.end?dshort(a.end):'-')+' · '+(a.done?'จัดการแล้ว':'<b>'+dayTxt(n)+'</b>')+(a.note?' · '+E(a.note):'')+'</small></div>'+(!a.done&&n<=7&&!acked(a)?'<button class="mini" data-a="maAck" data-id="'+E(a.id)+'">รับทราบ</button>':'')+'</div>'}
 function listHtml(){
  var list=items(),D=S.D;
- var head='<div class="ph"><div><h1>ทั้งหมดวันนี้</h1><small>'+dlong()+'</small></div>'+syncBadge()+'</div>';
- if(!D)return head+'<p class="empty">กำลังโหลด…</p>';
- function li(x){var t=x.t;return '<div class="li">'+(needsFull(t)?'<a class="mini" href="'+E(S.fullUrl)+'">เว็บเต็ม</a>':'<button class="tick" data-a="done" data-id="'+E(t.id)+'" aria-label="เสร็จ">✓</button>')+'<div class="t">'+E(t.text)+'<small>'+(t.date&&t.date<TD()?'ค้าง '+daysAgo(t.date)+' วัน · ':'')+(x.k==='habit'?'นิสัยวันนี้':t.date?dshort(t.date):'')+'</small></div>'+(x.k==='habit'?'<button class="mini" data-a="hskip" data-id="'+E(t.id)+'">ข้าม</button>':'<button class="mini" data-a="tmr" data-id="'+E(t.id)+'">พรุ่งนี้</button>')+'</div>'}
+ var head='<div class="ph"><div><h1>ทั้งหมดวันนี้</h1><small>'+dlong()+'</small></div>'+syncBadge()+'</div><div class="search"><i>🔍</i><input id="sq" placeholder="ค้นหางานทั้งหมด (รวมงานอนาคต/ที่เสร็จแล้ว)" value="'+E(S.q||'')+'"></div>';
+ if(!D)return head+'<div class="skel"></div><div class="skel"></div>';
+ if((S.q||'').trim()){var qq=S.q.trim().toLowerCase(),res=D.tasks.filter(function(t){return !t.del&&String(t.text||'').toLowerCase().indexOf(qq)>=0||(!t.del&&String(t.note||'').toLowerCase().indexOf(qq)>=0)}).sort(function(a,b){return(a.done?1:0)-(b.done?1:0)||String(a.date||'9').localeCompare(String(b.date||'9'))}).slice(0,40);
+  return head+'<p class="sub" style="margin:0 0 8px">พบ '+res.length+(res.length>=40?'+':'')+' งาน</p>'+res.map(function(t){return '<div class="li'+(t.done?' ok':'')+'"><button class="tick" data-a="'+(t.done?'taskundo':'done')+'" data-id="'+E(t.id)+'" aria-label="เสร็จ">'+(t.done?'↩':'✓')+'</button><div class="t" data-a="taskinfo" data-id="'+E(t.id)+'" style="cursor:pointer">'+E(t.text)+'<small>'+(t.date?dshort(t.date):'ไม่ระบุวัน')+(t.done?' · เสร็จแล้ว':'')+'</small></div></div>'}).join('')+(res.length?'':'<p class="empty">ไม่พบงานที่ค้นหา</p>')}
+ function li(x){var t=x.t;return '<div class="li">'+(needsFull(t)?'<a class="mini" href="'+E(S.fullUrl)+'">เว็บเต็ม</a>':'<button class="tick" data-a="done" data-id="'+E(t.id)+'" aria-label="เสร็จ">✓</button>')+'<div class="t" data-a="taskinfo" data-id="'+E(t.id)+'" style="cursor:pointer">'+E(t.text)+'<small>'+(t.date&&t.date<TD()?'ค้าง '+daysAgo(t.date)+' วัน · ':'')+(x.k==='habit'?'นิสัยวันนี้':t.date?dshort(t.date):'')+(t.note?' · 📝':'')+'</small></div>'+(x.k==='habit'?'<button class="mini" data-a="hskip" data-id="'+E(t.id)+'">ข้าม</button>':'<button class="mini" data-a="tmr" data-id="'+E(t.id)+'">พรุ่งนี้</button>')+'</div>'}
  var tk=list.filter(function(x){return x.k==='task'}),hb=list.filter(function(x){return x.k==='habit'}),q=list.filter(function(x){return x.k==='q'});
  var h=head,oa=openAlerts(),cl=alertList().filter(function(a){return a.done||!a.end});
  h+='<div class="sec"><h3>⚡ เตือนขั้นสูงสุด · กันลืมยกเลิก/ต่ออายุ<small>'+oa.length+' รายการ</small></h3>'+(oa.length?oa.map(alertLi).join(''):'<p class="empty">ยังไม่มีรายการที่ต้องเตือน</p>')+'<button class="wide" data-a="maNew">+ เพิ่มรายการเตือน</button></div>';
@@ -457,7 +539,7 @@ function listHtml(){
  if(cl.length)h+='<div class="sec"><h3>✓ จัดการแล้ว<small>'+cl.length+'</small></h3>'+cl.map(alertLi).join('')+'</div>';
  if(hb.length)h+='<div class="sec"><h3>🔁 นิสัยวันนี้<small>'+hb.length+'</small></h3>'+hb.map(li).join('')+'</div>';
  var up=D.tasks.filter(function(t){return !t.done&&!t.del&&!t.habit&&t.date&&t.date>TD()&&t.date<=addD(TD(),7)}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0}).slice(0,20);
- if(up.length)h+='<div class="sec"><h3>📆 7 วันข้างหน้า<small>'+up.length+' งาน</small></h3>'+up.map(function(t){return '<div class="li"><button class="tick" data-a="done" data-id="'+E(t.id)+'" aria-label="เสร็จ">✓</button><div class="t">'+E(t.text)+'<small>'+dshort(t.date)+(t.time?' · '+E(t.time):'')+'</small></div></div>'}).join('')+'</div>';
+ if(up.length)h+='<div class="sec"><h3>📆 7 วันข้างหน้า<small>'+up.length+' งาน</small></h3>'+up.map(function(t){return '<div class="li"><button class="tick" data-a="done" data-id="'+E(t.id)+'" aria-label="เสร็จ">✓</button><div class="t" data-a="taskinfo" data-id="'+E(t.id)+'" style="cursor:pointer">'+E(t.text)+'<small>'+dshort(t.date)+(t.time?' · '+E(t.time):'')+'</small></div></div>'}).join('')+'</div>';
  if(q.length)h+='<div class="sec"><h3>🤖 คำถามประจำวัน<small>ตอบได้เลย</small></h3>'+q.map(function(x){return '<div class="li"><span style="font-size:24px">'+x.q.ic+'</span><div class="t">'+E(x.q.t)+'</div>'+({food:'<button class="mini" data-a="gofood">จด</button>',fin:'<button class="mini" data-a="finopen">จด</button>',sun:'<button class="mini" data-a="sunopen">ตอบ</button>',act:'<button class="mini" data-a="actopen">ตอบ</button>'}[x.q.id]||'<a class="mini" href="'+E(S.fullUrl)+'">ตอบ</a>')+'<button class="mini" data-a="qskip" data-k="'+x.q.id+'">ข้าม</button></div>'}).join('')+'</div>';
  return h}
 function setHtml(){
@@ -466,7 +548,7 @@ function setHtml(){
  '<div class="panel"><h3>การซิงก์</h3>'+(c?'<p>เชื่อมต่อโปรเจกต์ <b>'+E(c.cfg.projectId)+'</b>'+(c.from==='main'?' (ดึงจากเว็บเต็มในเบราว์เซอร์นี้)':'')+'</p><p>สถานะ: '+E(S.status||'-')+(S.ops.length?' · รอส่ง '+S.ops.length+' รายการ':'')+'</p>'+(S.err?'<p class="err">'+E(S.err)+'</p>':'')+'<div class="row2"><button class="btn soft" data-a="sync">🔄 ซิงก์ตอนนี้</button><button class="btn soft" data-a="disc">ตัดการเชื่อมต่อ</button></div>':'<p>ยังไม่เชื่อมต่อ</p>')+'</div>'+
  '<div class="panel"><h3>แผน</h3><p>'+(sn?'ใช้แผนล่าสุดจากเว็บเต็ม (อัปเดต '+new Date(sn.at).toLocaleString('th-TH')+')':'ใช้แผนที่ฝังในไฟล์นี้ — เปิดเว็บเต็มรุ่นล่าสุดสักครั้ง แผนจะซิงก์มาเองและอัปเดตตามอัตโนมัติ')+'</p></div>'+
  '<div class="panel"><h3>ลิงก์เว็บเต็ม</h3><p>ใช้เมื่อต้องตอบคำถามสุขภาพ/การเงิน หรืองานที่ผูกกับโจทย์</p><input id="fullUrl" value="'+E(S.fullUrl)+'" placeholder="index.html"><button class="btn soft" style="margin-top:10px;width:100%" data-a="saveurl">บันทึกลิงก์</button></div>'+
- '<div class="panel"><h3>หน้านี้แก้ข้อมูลอะไรได้</h3><p>เพิ่ม/ติ๊ก/เลื่อนงานและ Habit · ติ๊กรายการในแผน · รายการเตือนขั้นสูงสุด · จดและลบอาหาร · จดรายจ่าย · ตอบคำถามตากแดด/การขยับ · งานรอสั่ง AI (คัดลอกพรอมพ์ ส่งให้ AI ติ๊กเสร็จ) — ที่เหลือ (ถ่ายรูปอาหาร ไฟล์แนบ AI งบและบัญชีการเงิน) ทำในเว็บเต็ม ระบบรวมข้อมูลแบบเดียวกับเว็บเต็ม จึงใช้สองหน้าพร้อมกันได้</p></div>'}
+ '<div class="panel"><h3>หน้านี้แก้ข้อมูลอะไรได้</h3><p>เพิ่ม/ติ๊ก/เลื่อนงานและ Habit · ติ๊กรายการในแผน · รายการเตือนขั้นสูงสุด · จดและลบอาหาร · จดรายจ่าย + ดูสรุปรายรับ-รายจ่าย บัญชี และหนี้ · ดู/แก้/ลบรายละเอียดงาน · ตอบคำถามตากแดด/การขยับ · งานรอสั่ง AI (คัดลอกพรอมพ์ ส่งให้ AI ติ๊กเสร็จ) — ที่เหลือ (ถ่ายรูปอาหาร ไฟล์แนบ AI งบและบัญชีการเงิน) ทำในเว็บเต็ม ระบบรวมข้อมูลแบบเดียวกับเว็บเต็ม จึงใช้สองหน้าพร้อมกันได้</p></div>'}
 function connectHtml(){
  return '<div class="ph"><div><h1>เชื่อมต่อข้อมูล</h1><small>ครั้งเดียวก็พอ</small></div></div>'+
  '<div class="panel"><h3>วิธีที่ 1 · นำเข้าไฟล์เชื่อมต่อ</h3><p>ในเว็บเต็ม: ตั้งค่า → ซิงก์ → ส่งออกไฟล์เชื่อมต่อ แล้วเลือกไฟล์ที่นี่</p><input type="file" id="cf" accept="application/json,.json"></div>'+
@@ -498,6 +580,15 @@ function taskForm(){var pj=(S.D&&S.D.projects)||[],td=TD();
   '<details style="margin-top:10px"><summary style="color:var(--mut);font-size:13.5px;cursor:pointer">รายละเอียดเพิ่มเติม (ไม่บังคับ)</summary><label>เวลาเริ่ม</label><input id="nm" type="time"><label>ใช้เวลา (นาที)</label><input id="nu" type="number" min="1" max="1440" inputmode="numeric" placeholder="ไม่ระบุ"><label>ช่วงของวัน</label><select id="nq">'+Object.keys(PD).map(function(k){return '<option value="'+k+'"'+(k===curPeriod()?' selected':'')+'>'+PD[k]+'</option>'}).join('')+'</select><label>ทำซ้ำ</label><select id="nr"><option value="">ไม่ซ้ำ</option>'+Object.keys(RP).map(function(k){return '<option value="'+k+'">'+RP[k]+'</option>'}).join('')+'</select>'+(pj.length?'<label>โปรเจกต์</label><select id="nj"><option value="">— ไม่ระบุ —</option>'+pj.map(function(x){return '<option value="'+E(x.id)+'">'+E(x.name)+'</option>'}).join('')+'</select>':'')+'<label>โน้ต</label><input id="nn" maxlength="500"></details>'+
   '<div class="err" id="ne"></div><div class="row2" style="margin-top:14px"><button class="btn go" data-a="nsave">เพิ่มงาน</button><button class="btn soft" data-a="mclose">ยกเลิก</button></div>');
  setTimeout(function(){var t=$('#nt');if(t)t.focus()},120)}
+var PRIL={1:'🔴 ด่วนมาก',2:'🟠 สำคัญ',3:'🔵 ปกติ',4:'⚪ ไว้ก่อน'};
+function relDay(ds){if(!ds)return'ไม่ระบุวัน';var n=dl(ds);return dlong(ds)+(n===0?' (วันนี้)':n===1?' (พรุ่งนี้)':n===-1?' (เมื่อวาน)':n<0?' (ค้าง '+(-n)+' วัน)':' (อีก '+n+' วัน)')}
+function taskInfo(id){var t=findT(S.D,id);if(!t)return;var pj=null;((S.D.projects)||[]).forEach(function(x){if(x.id===t.proj)pj=x});
+ var rows=[['วันที่',relDay(t.date)],t.time?['เวลา',t.time+(t.dur?' · '+t.dur+' นาที':'')]:(t.dur?['ใช้เวลา',t.dur+' นาที']:null),t.period?['ช่วงของวัน',PD[t.period]||t.period]:null,['ความสำคัญ',PRIL[t.prio]||PRIL[3]],t.repeat?['ทำซ้ำ',RP[t.repeat]||(t.repeat==='interval'?'ทุก '+(t.repeatEvery||1)+' วัน':t.repeat)]:null,pj?['โปรเจกต์',pj.name]:null,t.habit?['ประเภท','นิสัยประจำวัน']:null,(t.link||t.workflowKind)?['ผูกกับ','โจทย์/Error Log (ทำในเว็บเต็ม)']:null,t.created?['สร้างเมื่อ',dshort(ymd(new Date(t.created)))]:null,t.done?['สถานะ','เสร็จแล้ว'+(t.doneAt?' '+dshort(ymd(new Date(t.doneAt))):'')]:null].filter(Boolean);
+ modal('<div class="chip'+(t.date&&t.date<TD()&&!t.done?' hot':'')+'" style="margin-bottom:8px">'+(t.done?'✓ เสร็จแล้ว':t.date&&t.date<TD()?'ค้าง '+daysAgo(t.date)+' วัน':'รายละเอียดงาน')+'</div><div class="big" style="margin:6px 0 10px;font-size:22px">'+E(t.text)+'</div>'+rows.map(function(r){return '<div class="drow"><span>'+r[0]+'</span><b>'+E(r[1])+'</b></div>'}).join('')+(t.note?'<div class="drow" style="display:block"><span style="display:block;margin-bottom:4px">โน้ต</span><b style="display:block;text-align:left;white-space:pre-wrap">'+E(t.note)+'</b></div>':'')+
+  '<div class="acts" style="margin-top:16px">'+(t.done?'<button class="btn soft" data-a="taskundo" data-id="'+E(id)+'">↩ ยกเลิกว่าเสร็จ</button>':(needsFull(t)?'<p class="sub">งานนี้ผูกกับโจทย์/Error Log ต้องติ๊กในเว็บเต็ม</p>':'<button class="btn go" data-a="taskdone" data-id="'+E(id)+'">✓ เสร็จแล้ว</button>'))+
+  '<div class="row2"><button class="btn soft" data-a="taskmv1" data-id="'+E(id)+'">พรุ่งนี้</button><button class="btn soft" data-a="taskedit" data-id="'+E(id)+'">✎ แก้ไข</button></div><div class="row2" style="margin-top:0"><input id="tdp" type="date" value="'+E(t.date||'')+'"><button class="btn soft" data-a="taskmvd" data-id="'+E(id)+'">ย้ายไปวันที่เลือก</button></div><div class="row2" style="margin-top:0"><button class="btn soft" style="color:var(--hot)" data-a="taskdelete" data-id="'+E(id)+'">ลบงาน</button><button class="btn soft" data-a="mclose">ปิด</button></div></div>')}
+function taskEditForm(id){var t=findT(S.D,id);if(!t)return;
+ modal('<h3 style="margin-bottom:6px">✎ แก้ไขงาน</h3><label>ชื่องาน</label><textarea id="et" maxlength="200" style="min-height:70px">'+E(t.text)+'</textarea><label>วันที่</label><input id="ed2" type="date" value="'+E(t.date||'')+'"><label>ความสำคัญ</label><select id="ep">'+[1,2,3,4].map(function(n){return '<option value="'+n+'"'+(Number(t.prio||3)===n?' selected':'')+'>'+PRIL[n]+'</option>'}).join('')+'</select><label>เวลาเริ่ม</label><input id="em" type="time" value="'+E(t.time||'')+'"><label>ใช้เวลา (นาที)</label><input id="eu" type="number" min="1" max="1440" inputmode="numeric" value="'+E(t.dur||'')+'"><label>โน้ต</label><textarea id="en2" maxlength="500" style="min-height:70px">'+E(t.note||'')+'</textarea><div class="err" id="ex"></div><div class="row2" style="margin-top:12px"><button class="btn go" data-a="taskeditsave" data-id="'+E(id)+'">บันทึก</button><button class="btn soft" data-a="taskinfo" data-id="'+E(id)+'">ยกเลิก</button></div>')}
 function sel(id,val,opts){return '<select id="'+id+'" data-live="1">'+opts.map(function(o){return '<option value="'+o[0]+'"'+(String(o[0])===String(val)?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>'}
 function sunForm(){var c=sunCfg(S.D),old=null;((S.D&&S.D.healthMeals)||[]).forEach(function(m){if(m.id==='health:meal:sun:'+TD())old=m});
  modal('<h3>☀️ วันนี้ตากแดดกี่นาที?</h3><p class="sub">ประมาณวิตามิน D ที่ร่างกายสร้างจากแดด (ค่าคร่าวๆ ไม่ใช่การวัดจริง)</p><div class="chips" style="margin:12px 0">'+[0,10,20,30,45,60,90].map(function(v){return '<button class="pill" data-a="sunq" data-id="'+v+'">'+(v?v+' น.':'ไม่ได้ออก')+'</button>'}).join('')+'</div><label>หรือพิมพ์เอง (นาที)</label><input id="sm" type="number" min="0" max="600" inputmode="numeric" value="'+(old&&old.sunMin?old.sunMin:'')+'" data-live="1">'+
@@ -547,7 +638,21 @@ function modal(html){var m=$('#mo');if(!m){m=document.createElement('div');m.id=
 function maForm(id){var a=null;if(id)alertList().forEach(function(x){if(x.id===id)a=x});
  modal('<h3 style="margin-bottom:6px">'+(a?'แก้ไขรายการเตือน':'เพิ่มรายการเตือน')+'</h3><label>ชื่อรายการ (เช่น บัตรเครดิต KTC, Netflix)</label><input id="mn" maxlength="120" value="'+E(a?a.name:'')+'"><label>ประเภท</label><select id="mk">'+KINDS.map(function(k){return '<option'+(a&&a.kind===k?' selected':'')+'>'+k+'</option>'}).join('')+'</select><label>วันสุดท้ายที่ต้องยกเลิก/ก่อนต่ออายุ</label><input id="md" type="date" value="'+E(a?a.end:'')+'"><label>โน้ต</label><input id="mt" maxlength="500" value="'+E(a?a.note||'':'')+'"><div class="err" id="me"></div><div class="row2" style="margin-top:12px"><button class="btn go" data-a="maSave" data-id="'+E(id||'')+'">บันทึก</button>'+(a?'<button class="btn soft" data-a="maDel" data-id="'+E(id)+'" style="color:var(--hot)">ลบ</button>':'<button class="btn soft" data-a="mclose">ยกเลิก</button>')+'</div>')}
 function act(a,id,k){
- if(a==='logmode'){S.logMode=id==='money'?'money':'food';render();window.scrollTo(0,0)}
+ if(a==='finmode'){lsSet('ccm:finmode',id);var keepView=S.fin.view;S.fin={state:'off',err:'',user:null,accounts:[],recent:[],busy:false,loaded:false,view:keepView};render();finInit()}
+ else if(a==='taskinfo'){taskInfo(id)}
+ else if(a==='taskedit'){taskEditForm(id)}
+ else if(a==='taskeditsave'){var tx=($('#et').value||'').trim(),exx=$('#ex');if(!tx){exx.textContent='ใส่ชื่องาน';return}var f={text:tx.slice(0,200),date:$('#ed2').value||null,prio:Number($('#ep').value)||3,time:$('#em').value||null,dur:parseInt($('#eu').value,10)||null,note:($('#en2').value||'').trim()};var t1=findT(S.D,id),old={};if(t1)Object.keys(f).forEach(function(k2){old[k2]=t1[k2]===undefined?null:t1[k2]});queue({t:'taskEdit',id:id,f:f});var m6=$('#mo');if(m6)m6.remove();toast('แก้ไขงานแล้ว',function(){queue({t:'taskEdit',id:id,f:old})})}
+ else if(a==='taskdone'){buzz();var m7=$('#mo');if(m7)m7.remove();queue({t:'done',id:id,done:true,at:Date.now()});toast('เสร็จแล้ว ✓',function(){queue({t:'done',id:id,done:false})})}
+ else if(a==='taskundo'){var m8=$('#mo');if(m8)m8.remove();queue({t:'done',id:id,done:false});toast('ยกเลิกว่าเสร็จแล้ว')}
+ else if(a==='taskmv1'){var t2=findT(S.D,id),od2=t2&&t2.date;var m9=$('#mo');if(m9)m9.remove();queue({t:'move',id:id,date:addD(TD(),1)});toast('เลื่อนไปพรุ่งนี้',od2?function(){queue({t:'move',id:id,date:od2})}:null)}
+ else if(a==='taskmvd'){var dv=$('#tdp').value;if(!/^\d{4}-\d{2}-\d{2}$/.test(dv)){toast('เลือกวันที่ก่อน');return}var t3=findT(S.D,id),od3=t3&&t3.date;var m10=$('#mo');if(m10)m10.remove();queue({t:'move',id:id,date:dv});toast('ย้ายไป '+dshort(dv),od3?function(){queue({t:'move',id:id,date:od3})}:null)}
+ else if(a==='taskdelete'){if(!confirm('ลบงานนี้?'))return;var t4=findT(S.D,id);var snap=t4?JSON.parse(JSON.stringify(t4)):null;var m11=$('#mo');if(m11)m11.remove();queue({t:'taskDel',ids:[id]});toast('ลบงานแล้ว',snap?function(){delete snap._m;snap.id=uidt();queue({t:'taskAdd',rows:[snap]})}:null)}
+ else if(a==='fview'){S.fin.view=id;render();window.scrollTo(0,0)}
+ else if(a==='fmonth'){var nm2=addM(S.fin.month,Number(id));if(nm2<=TD().slice(0,7)){S.fin.month=nm2;render()}}
+ else if(a==='ftype'){S.fin.ftype=id;render()}
+ else if(a==='txinfo'){txInfo(id)}
+ else if(a==='loaninfo'){loanInfo(id)}
+ else if(a==='logmode'){S.logMode=id==='money'?'money':'food';render();window.scrollTo(0,0)}
  else if(a==='fininit'){S.fin.state='off';finInit()}
  else if(a==='finsignin'){finSignIn()}
  else if(a==='finopen'){S.tab='food';S.logMode='money';render();window.scrollTo(0,0)}
@@ -559,8 +664,8 @@ function act(a,id,k){
    var v={id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,10),kind:'transaction',deleted:false,type:'expense',amountMinor:amt,date:dt,accountId:accId,toAccountId:'',category:S._ecat||'รายจ่ายอื่น',note:($('#en').value||'').trim().slice(0,200),status:dt>TD()?'planned':'posted',sourceKey:''};fvalidTx(v);
    var ac=S.fin.accounts.filter(function(x){return x.id===accId})[0];if(ac&&ac.openingDate&&dt<ac.openingDate)throw Error('วันที่ก่อนวันเริ่มบัญชี '+ac.name);
    lsSet('ccm:finacc',accId);var job={op:'add',v:v,opId:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,10)};var q=finQ();q.push(job);finQSet(q);var mm=$('#mo');if(mm)mm.remove();buzz();render();finFlush();
-   toast('จดรายจ่าย ฿'+mny(amt)+' แล้ว',function(){var qq=finQ().filter(function(x){return x.opId!==job.opId});if(qq.length!==finQ().length){finQSet(qq);render()}else{var dq=finQ();dq.push({op:'del',id:v.id});finQSet(dq);S.fin.recent=S.fin.recent.filter(function(r){return r.id!==v.id});render();finFlush()}})}catch(e){ee.textContent=e.message}}
- else if(a==='expdel'){if(!confirm('ลบรายการนี้? (เก็บประวัติไว้ในระบบ)'))return;var q2=finQ();q2.push({op:'del',id:id});finQSet(q2);S.fin.recent=S.fin.recent.filter(function(r){return r.id!==id});render();finFlush();toast('ลบรายการแล้ว')}
+   toast('จดรายจ่าย ฿'+mny(amt)+' แล้ว',function(){var qq=finQ().filter(function(x){return x.opId!==job.opId});if(qq.length!==finQ().length){finQSet(qq);render()}else{var dq=finQ();dq.push({op:'del',id:v.id});finQSet(dq);render();finFlush()}})}catch(e){ee.textContent=e.message}}
+ else if(a==='expdel'){if(!confirm('ลบรายการนี้? (เก็บประวัติไว้ในระบบ)'))return;var mx=$('#mo');if(mx)mx.remove();var q2=finQ();q2.push({op:'del',id:id});finQSet(q2);if(S.fin.rowsMap&&S.fin.rowsMap[id])S.fin.rowsMap[id].data=Object.assign({},S.fin.rowsMap[id].data,{deleted:true});render();finFlush();toast('ลบรายการแล้ว')}
  else if(a==='tasknew'){taskForm()}
  else if(a==='ndate'){var nd=$('#nd');if(nd)nd.value=id||'';document.querySelectorAll('#ndp .pill').forEach(function(b){b.classList.toggle('on',b.dataset.id===(id||''))})}
  else if(a==='nsave'){var lines=($('#nt').value||'').split('\n').map(function(x){return x.trim()}).filter(Boolean).slice(0,30),e=$('#ne');if(!lines.length){e.textContent='พิมพ์งานอย่างน้อย 1 รายการ';return}
@@ -619,7 +724,7 @@ document.addEventListener('click',function(e){
  var b=e.target.closest&&e.target.closest('[data-a]');if(b&&!b.disabled)act(b.dataset.a,b.dataset.id,b.dataset.k)});
 document.addEventListener('change',function(e){if(e.target.id!=='cf')return;var f=e.target.files&&e.target.files[0];if(!f)return;var r=new FileReader();
  r.onload=function(){try{var p=JSON.parse(r.result);if(p.format!=='command-center-connection')throw Error('ไม่ใช่ไฟล์เชื่อมต่อของเว็บเต็ม');connect(p.config,p.code)}catch(x){S.err=x.message;render()}};r.readAsText(f)});
-document.addEventListener('input',function(e){if(e.target&&e.target.dataset&&e.target.dataset.live)sunLive()});document.addEventListener('change',function(e){if(e.target&&e.target.dataset&&e.target.dataset.live)sunLive()});
+document.addEventListener('input',function(e){if(e.target&&e.target.id==='sq'){S.q=e.target.value;render();return}if(e.target&&e.target.dataset&&e.target.dataset.live)sunLive()});document.addEventListener('change',function(e){if(e.target&&e.target.dataset&&e.target.dataset.live)sunLive()});
 window.addEventListener('online',function(){finFlush();if(S.ops.length)flush();else pull()});
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&S.conn){if(S.ops.length)flush();else pull()}});
 function start(){S.err='';cacheLoad();render();pull()}
